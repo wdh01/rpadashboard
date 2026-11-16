@@ -23,7 +23,7 @@ if defined PORT_IN_USE (
         echo [INFO] Browser auto-open is disabled.
     )
     echo.
-    pause
+    call :keep_window_open
     exit /b 0
 )
 
@@ -89,7 +89,10 @@ echo      Press Ctrl+C to stop.
 echo.
 
 if /I not "%NO_BROWSER%"=="1" (
-    start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; Start-Process 'http://127.0.0.1:%PORT%'"
+    REM Do not use "start /b powershell -WindowStyle Hidden" here: it shares this
+    REM console and hides it (ShowWindow SW_HIDE), making the window look closed
+    REM while the backend keeps running. A shared "cmd /c" only waits, never hides.
+    start "" /b cmd /c "ping -n 4 127.0.0.1 >nul & start http://127.0.0.1:%PORT%"
 )
 
 cd /d "%~dp0backend"
@@ -98,7 +101,7 @@ set "EXIT_CODE=%ERRORLEVEL%"
 
 echo.
 echo [INFO] Backend stopped with exit code %EXIT_CODE%.
-pause
+call :keep_window_open
 exit /b %EXIT_CODE%
 
 REM ---------------------------------------------------------------- errors
@@ -106,18 +109,40 @@ REM ---------------------------------------------------------------- errors
 popd
 echo.
 echo [ERROR] Frontend build failed. Please check Node.js/npm output above.
-pause
+call :keep_window_open
 exit /b 1
 
 :no_python
 echo.
 echo [ERROR] Python was not found on PATH.
 echo [ERROR] Install Python 3.12+ and enable "Add Python to PATH", then retry.
-pause
+call :keep_window_open
 exit /b 1
 
 :setup_failed
 echo.
 echo [ERROR] Backend dependency setup failed. Check the output above.
-pause
+call :keep_window_open
 exit /b 1
+
+REM ---------------------------------------------------------------- keep open
+REM  The console window must not close on its own, so that startup errors and
+REM  crash output stay readable. With a real console we wait for a key press.
+REM  When stdio is redirected (log file, scheduler, launcher) "pause" returns
+REM  immediately at EOF, so in that case wait forever until the user closes
+REM  the window. Set KEEP_OPEN=0 to disable this and let the window close.
+:keep_window_open
+if /I "%KEEP_OPEN%"=="0" exit /b 0
+echo.
+powershell -NoProfile -Command "if([Console]::IsInputRedirected){exit 1} else {exit 0}"
+if errorlevel 1 goto :keep_window_forever
+echo [INFO] Press any key to close this window ...
+pause >nul
+exit /b 0
+
+:keep_window_forever
+echo [INFO] Input is not interactive - this window will stay open.
+echo [INFO] Close it manually when you are done.
+:keep_window_forever_wait
+ping -n 60 127.0.0.1 >nul 2>nul
+goto :keep_window_forever_wait
