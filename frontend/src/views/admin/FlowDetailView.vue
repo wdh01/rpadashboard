@@ -22,7 +22,7 @@
     </div>
 
     <el-card v-if="detail" class="panel" shadow="never">
-      <el-tabs v-model="activeTab">
+      <el-tabs v-model="activeTab" @tab-change="onTabChange">
         <el-tab-pane label="基本设置" name="basic">
           <el-form label-width="110px" style="max-width: 720px; margin-top: 8px">
             <el-form-item label="显示名称" required>
@@ -103,6 +103,10 @@
           <p class="form-tip" style="margin-top: 12px">
             删除或停用流程不会影响 Prefect 部署；被删除的部署会在列表中显示为「未同步」。
           </p>
+        </el-tab-pane>
+
+        <el-tab-pane label="执行数据" name="task-data" lazy>
+          <TaskSourceConfig v-if="flowId" :flow-id="flowId" />
         </el-tab-pane>
 
         <el-tab-pane label="可见账号" name="permissions">
@@ -264,6 +268,7 @@ import { useRoute, useRouter } from 'vue-router'
 import api, { errorMessage } from '@/api'
 import RichEditor from '@/components/RichEditor.vue'
 import StatusTag from '@/components/StatusTag.vue'
+import TaskSourceConfig from '@/components/TaskSourceConfig.vue'
 import type { AdminFlowDetail, AdminUser, Attachment } from '@/types'
 import { copyText, formatDateTime, formatSize } from '@/utils'
 
@@ -274,7 +279,7 @@ const flowId = computed(() => String(route.params.id || ''))
 const loading = ref(false)
 const detail = ref<AdminFlowDetail | null>(null)
 const users = ref<AdminUser[]>([])
-const activeTab = ref('basic')
+const activeTab = ref(String(route.query.tab || 'basic'))
 
 const basicSaving = ref(false)
 const permissionsSaving = ref(false)
@@ -496,12 +501,32 @@ async function copy(text: string): Promise<void> {
   ElMessage.success('已复制')
 }
 
+function onTabChange(name: string | number): void {
+  const value = String(name)
+  const query = { ...route.query }
+  if (value && value !== 'basic') {
+    query.tab = value
+  } else {
+    delete query.tab
+  }
+  router.replace({ query })
+}
+
 watch(flowId, () => {
   if (flowId.value) {
     loadDetail()
     loadUsers()
   }
 })
+
+watch(
+  () => route.query.tab,
+  (value) => {
+    if (typeof value === 'string' && value) {
+      activeTab.value = value
+    }
+  },
+)
 
 onMounted(() => {
   loadDetail()

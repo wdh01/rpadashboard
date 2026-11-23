@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import {
   Avatar,
+  Coin,
   Document,
   Grid,
   List,
@@ -94,6 +95,7 @@ const menuItems = [
   { path: '/admin/executors', label: '执行者管理', icon: Avatar },
   { path: '/admin/departments', label: '部门管理', icon: OfficeBuilding },
   { path: '/admin/runs', label: '运行记录', icon: List },
+  { path: '/admin/task-data', label: '执行数据', icon: Coin },
   { path: '/admin/audit', label: '审计日志', icon: Document },
   { path: '/admin/settings', label: '系统设置', icon: Setting },
 ]

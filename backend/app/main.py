@@ -18,7 +18,17 @@ from .database import Base, SessionLocal, engine
 from .deps import CSRF_COOKIE
 from .models import User
 from .prefect_client import PrefectError
-from .routers import admin_flows, admin_org, admin_runs, admin_settings, auth, flows, public
+from .routers import (
+    admin_flows,
+    admin_org,
+    admin_runs,
+    admin_settings,
+    admin_task_data,
+    auth,
+    flows,
+    public,
+    task_data,
+)
 from .security import hash_password
 from .services import settings as settings_service
 from .services.runs import cleanup_old_runs
@@ -182,6 +192,8 @@ app.include_router(admin_org.router)
 app.include_router(admin_flows.router)
 app.include_router(admin_runs.router)
 app.include_router(admin_settings.router)
+app.include_router(admin_task_data.router)
+app.include_router(task_data.router)
 
 
 DIST_DIR = settings.frontend_dist

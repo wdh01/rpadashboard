@@ -74,6 +74,12 @@ class Flow(Base):
     permissions = relationship("FlowPermission", back_populates="flow", cascade="all, delete-orphan")
     attachments = relationship("DocAttachment", back_populates="flow", cascade="all, delete-orphan")
     versions = relationship("DocVersion", back_populates="flow", cascade="all, delete-orphan")
+    task_source = relationship(
+        "FlowTaskSource",
+        back_populates="flow",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
 
 
 class FlowPermission(Base):
@@ -134,6 +140,35 @@ class RunRecord(Base):
 
 
 Index("ix_run_records_flow_created", RunRecord.flow_id, RunRecord.created_at)
+
+
+class FlowTaskSource(Base):
+    """流程对应的业务库展示配置（只读）。"""
+
+    __tablename__ = "flow_task_sources"
+
+    id = Column(Integer, primary_key=True)
+    flow_id = Column(
+        String(36),
+        ForeignKey("flows.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    display_name = Column(String(100), nullable=False, default="")
+    database_name = Column(String(128), nullable=False)
+    table_name = Column(String(128), nullable=False)
+    key_column = Column(String(128), nullable=False)
+    default_order_column = Column(String(128), nullable=True)
+    default_order_direction = Column(String(4), nullable=False, default="desc")
+    columns_json = Column(Text, nullable=False, default="[]")
+    page_size = Column(Integer, nullable=False, default=20)
+    is_enabled = Column(Boolean, nullable=False, default=True)
+    created_by = Column(Integer, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    flow = relationship("Flow", back_populates="task_source")
 
 
 class DocImage(Base):

@@ -16,6 +16,10 @@
             <el-icon><User /></el-icon>
             {{ auth.displayName }}
           </span>
+          <el-button text @click="router.push('/task-data')">
+            <el-icon style="margin-right: 4px"><DataLine /></el-icon>
+            执行数据
+          </el-button>
           <el-button text @click="router.push('/change-password')">修改密码</el-button>
           <el-button text @click="logout">退出</el-button>
         </div>
@@ -257,6 +261,7 @@
 
 <script setup lang="ts">
 import {
+  DataLine,
   Monitor,
   OfficeBuilding,
   User,

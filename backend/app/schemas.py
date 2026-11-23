@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -89,6 +91,51 @@ class ExecutorUpdate(BaseModel):
     department_id: int | None = None
     is_active: bool | None = None
     sort_order: int | None = None
+
+
+class TaskSourceColumn(BaseModel):
+    column: str = Field(min_length=1, max_length=128)
+    alias: str = Field(min_length=1, max_length=100)
+    visible_list: bool = True
+    visible_detail: bool = True
+    order: int = 0
+    width: int | None = Field(default=None, ge=40, le=800)
+    align: str = Field(default="left", max_length=10)
+    type: str = Field(default="text", max_length=20)
+    value_map: dict[str, dict[str, str]] = Field(default_factory=dict)
+    empty_text: str = Field(default="—", max_length=50)
+    searchable: bool = False
+    filterable: bool = False
+    filter_type: str | None = Field(default=None, max_length=20)
+    sortable: bool = False
+    editable: bool = False
+
+
+class TaskSourceSave(BaseModel):
+    display_name: str = Field(default="", max_length=100)
+    database_name: str = Field(min_length=1, max_length=128)
+    table_name: str = Field(min_length=1, max_length=128)
+    key_column: str = Field(min_length=1, max_length=128)
+    default_order_column: str | None = Field(default=None, max_length=128)
+    default_order_direction: str = Field(default="desc", max_length=4)
+    columns: list[TaskSourceColumn] = Field(min_length=1, max_length=50)
+    page_size: int = Field(default=20, ge=1, le=100)
+    is_enabled: bool = True
+
+
+class TaskSourcePreview(TaskSourceSave):
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class TaskDataUpdateRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=255)
+    fields: dict[str, Any] = Field(default_factory=dict)
+    reason: str = Field(default="", max_length=200)
+
+
+class TaskDataDeleteRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=255)
+    reason: str = Field(default="", max_length=200)
 
 
 class SettingsUpdate(BaseModel):

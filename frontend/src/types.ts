@@ -230,6 +230,173 @@ export interface SystemSettings {
   allow_cancel_external: boolean
 }
 
+export type TaskDataColumnType =
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'datetime'
+  | 'tag'
+  | 'long_text'
+  | 'boolean'
+
+export type TaskDataFilterType = 'text' | 'select' | 'date_range' | 'number_range'
+
+export type TaskDataTagType = 'primary' | 'success' | 'warning' | 'info' | 'danger'
+
+export interface TaskDataValueMapItem {
+  label: string
+  type: TaskDataTagType
+}
+
+export interface TaskDataColumnConfig {
+  column: string
+  alias: string
+  visible_list: boolean
+  visible_detail: boolean
+  order: number
+  width: number | null
+  align: 'left' | 'center' | 'right'
+  type: TaskDataColumnType
+  value_map: Record<string, TaskDataValueMapItem>
+  empty_text: string
+  searchable: boolean
+  filterable: boolean
+  filter_type: TaskDataFilterType | null
+  sortable: boolean
+  editable: boolean
+}
+
+export interface TaskDataMetaColumn {
+  column: string
+  alias: string
+  type: TaskDataColumnType
+  width: number | null
+  align: 'left' | 'center' | 'right'
+  value_map: Record<string, TaskDataValueMapItem>
+  empty_text: string
+  sortable: boolean
+  editable: boolean
+}
+
+export interface TaskDataFilter {
+  column: string
+  alias: string
+  filter_type: TaskDataFilterType
+  options: Array<{ value: string; label: string }>
+}
+
+export interface TaskDataMeta {
+  configured: boolean
+  flow_id?: string
+  flow_name?: string
+  display_name?: string
+  key_column?: string
+  list_columns: TaskDataMetaColumn[]
+  detail_columns: TaskDataMetaColumn[]
+  edit_columns: TaskDataMetaColumn[]
+  filters: TaskDataFilter[]
+  search_enabled: boolean
+  can_delete: boolean
+  page_size: number
+  default_order: { column: string; direction: 'asc' | 'desc' }
+}
+
+export interface TaskDataRow {
+  __key?: string
+  [key: string]: unknown
+}
+
+export interface TaskDataPage {
+  items: TaskDataRow[]
+  total: number
+  page: number
+  page_size: number
+  queried_at: string
+}
+
+export interface TaskDataFlow {
+  id: string
+  display_name: string
+  task_display_name: string
+  updated_at: string | null
+}
+
+export interface AdminTaskSourceSummary {
+  flow_id: string
+  flow_name: string
+  deployment_name: string
+  is_enabled: boolean
+  source: {
+    display_name: string
+    database_name: string
+    table_name: string
+    key_column: string
+    column_count: number
+    is_enabled: boolean
+    updated_at: string | null
+  } | null
+}
+
+export interface AdminTaskSourceDetail {
+  flow: {
+    id: string
+    display_name: string
+    deployment_name: string
+  }
+  source: {
+    configured: boolean
+    id?: number
+    flow_id?: string
+    display_name?: string
+    database_name?: string
+    table_name?: string
+    key_column?: string
+    default_order_column?: string | null
+    default_order_direction?: 'asc' | 'desc'
+    columns?: TaskDataColumnConfig[]
+    page_size?: number
+    is_enabled?: boolean
+    updated_at?: string | null
+  }
+}
+
+export interface TaskDbStatus {
+  ok: boolean
+  configured: boolean
+  version?: string
+  latency_ms?: number
+  host?: string
+  port?: number
+  user?: string
+  error?: string
+}
+
+export interface TaskDbTable {
+  name: string
+  comment: string
+}
+
+export interface TaskDbColumn {
+  name: string
+  data_type: string
+  column_type: string
+  is_nullable: boolean
+  column_default: unknown
+  character_maximum_length: number | null
+  comment: string
+  column_key: string
+  extra: string
+}
+
+export interface TaskSourcePreviewResult {
+  columns: Array<
+    Pick<TaskDataMetaColumn, 'column' | 'alias' | 'type' | 'width' | 'align' | 'value_map' | 'empty_text'> & {
+      source_column?: TaskDbColumn
+    }
+  >
+  rows: TaskDataRow[]
+}
+
 export interface SystemInfo {
   app_version: string
   prefect_url: string

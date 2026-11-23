@@ -155,6 +155,10 @@ const ACTION_LABELS: Record<string, string> = {
   'admin.flow.upload_attachment': '上传附件',
   'admin.flow.delete_attachment': '删除附件',
   'admin.run.cancel': '管理端停止运行',
+  'admin.task_source.save': '保存执行数据配置',
+  'admin.task_source.delete': '删除执行数据配置',
+  'task_data.update': '修改执行数据',
+  'task_data.delete': '删除执行数据',
   'admin.settings.update': '修改系统设置',
   'admin.maintenance.cleanup': '清理运行记录',
 }

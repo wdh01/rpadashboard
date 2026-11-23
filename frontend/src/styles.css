@@ -967,3 +967,128 @@ a {
     margin-top: 8px;
   }
 }
+
+/* -------------------------------------------------------------- task data */
+.task-data-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.task-data-head .field {
+  min-width: 280px;
+  flex: 1;
+}
+
+.flow-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.task-search {
+  width: 260px;
+}
+
+.range-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.range-inputs .el-input {
+  width: 110px;
+}
+
+.task-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.cell-ellipsis {
+  display: inline-block;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.detail-long-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.detail-long-text {
+  margin: 0;
+  padding: 10px 12px;
+  flex: 1;
+  min-width: 0;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+  color: #334155;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.task-source-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 4px 0 18px;
+}
+
+.task-source-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.task-source-form .el-form-item {
+  margin-bottom: 14px;
+}
+
+.config-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.config-table {
+  min-width: 1320px;
+}
+
+.config-table .field-name {
+  font-family: Consolas, 'Courier New', monospace;
+  color: #0f2b5b;
+  font-size: 13px;
+}
+
+.config-table .el-input-number {
+  width: 82px;
+}
+
+.detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.task-edit-form .el-form-item {
+  margin-bottom: 16px;
+}

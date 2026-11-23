@@ -24,6 +24,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/task-data',
+      name: 'task-data',
+      component: () => import('@/views/TaskDataView.vue'),
+      meta: { requiresAuth: true, title: '执行数据' },
+    },
+    {
       path: '/admin',
       component: () => import('@/views/admin/AdminLayout.vue'),
       meta: { requiresAuth: true, admin: true },
@@ -64,6 +70,12 @@ const router = createRouter({
           name: 'admin-runs',
           component: () => import('@/views/admin/RunsView.vue'),
           meta: { title: '运行记录' },
+        },
+        {
+          path: 'task-data',
+          name: 'admin-task-data',
+          component: () => import('@/views/admin/AdminTaskDataView.vue'),
+          meta: { title: '执行数据' },
         },
         {
           path: 'audit',

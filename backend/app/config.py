@@ -47,6 +47,20 @@ class Settings(BaseSettings):
     max_image_mb: int = 5
     max_attachment_mb: int = 20
 
+    # 执行数据 MySQL（业务库），查看为只读，修改/删除受后台配置和审计控制
+    task_db_host: str = ""
+    task_db_port: int = 3306
+    task_db_user: str = ""
+    task_db_password: str = ""
+    task_db_charset: str = "utf8mb4"
+    task_db_connect_timeout: int = 5
+    task_db_read_timeout: int = 10
+    task_db_query_timeout_ms: int = 5000
+
+    @property
+    def task_db_configured(self) -> bool:
+        return bool(self.task_db_host and self.task_db_user)
+
     @property
     def resolved_database_url(self) -> str:
         if self.database_url:
