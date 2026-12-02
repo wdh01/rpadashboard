@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .database import Base, SessionLocal, engine
 from .deps import CSRF_COOKIE
+from .migrations import ensure_schema
 from .models import User
 from .prefect_client import PrefectError
 from .routers import (
@@ -104,6 +105,7 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
     configure_logging()
     settings.ensure_dirs()
     Base.metadata.create_all(bind=engine)
+    ensure_schema(engine)
     seed_admin()
     task = asyncio.create_task(retention_loop())
     logger.info("RPA 流程中心已启动，Prefect: %s", settings.prefect_api_url)

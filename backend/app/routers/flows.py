@@ -15,6 +15,15 @@ from ..prefect_client import PrefectError, prefect
 from ..schemas import CancelRequest, RunRequest
 from ..services import settings as settings_service
 from ..services.audit import write_audit
+from ..services.flow_params import (
+    ParamError,
+    build_form,
+    coerce_with_schema,
+    load_defs,
+    load_tags,
+    missing_declared,
+    resolve_parameters,
+)
 from ..services.runs import (
     _serialize_active,
     cancel_run,
@@ -147,6 +156,7 @@ def list_executors(db: Session = Depends(get_db), user: User = Depends(get_curre
                 "id": item.id,
                 "name": item.name,
                 "department_id": item.department_id,
+                "has_business_user_id": bool((item.business_user_id or "").strip()),
             }
             for item in executors
         ]
@@ -220,6 +230,34 @@ def flow_current(
     return data
 
 
+def _get_executor_for_user(db: Session, user: User, executor_id: int) -> Executor:
+    executor = db.get(Executor, executor_id)
+    if executor is None or not executor.is_active:
+        raise HTTPException(status_code=400, detail="执行者不存在或已停用")
+    if user.role != "admin":
+        if user.department_id is None or executor.department_id != user.department_id:
+            raise HTTPException(status_code=403, detail="不能选择其他部门的执行者")
+    return executor
+
+
+@router.get("/flows/{flow_id}/run-form")
+def flow_run_form(
+    flow_id: str,
+    executor_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    flow = get_visible_flow(db, user, flow_id)
+    executor = _get_executor_for_user(db, user, executor_id)
+    defs = load_defs(flow.param_config)
+    return {
+        "flow_id": flow.id,
+        "executor": {"id": executor.id, "name": executor.name},
+        "fields": build_form(defs, executor=executor, user=user),
+        "configured": bool(defs),
+    }
+
+
 @router.post("/flows/{flow_id}/run")
 def run_flow(
     flow_id: str,
@@ -229,13 +267,9 @@ def run_flow(
     user: User = Depends(get_current_user),
 ):
     flow = get_visible_flow(db, user, flow_id)
-    executor = db.get(Executor, payload.executor_id)
-    if executor is None or not executor.is_active:
-        raise HTTPException(status_code=400, detail="执行者不存在或已停用")
-    if user.role != "admin":
-        if user.department_id is None or executor.department_id != user.department_id:
-            raise HTTPException(status_code=403, detail="不能选择其他部门的执行者")
+    executor = _get_executor_for_user(db, user, payload.executor_id)
 
+    deployments: list[dict] = []
     try:
         deployments = prefect.list_deployments()
         status = deployment_status(flow.deployment_id, deployments)
@@ -258,6 +292,32 @@ def run_flow(
             detail={"code": "prefect_error", "message": exc.message, "detail": exc.detail},
         ) from exc
 
+    deployment = next(
+        (item for item in deployments if item.get("id") == flow.deployment_id), None
+    )
+    schema = (deployment or {}).get("parameter_openapi_schema") or {}
+    try:
+        parameters = resolve_parameters(
+            load_defs(flow.param_config),
+            executor=executor,
+            user=user,
+            submitted=payload.parameters,
+        )
+        missing = missing_declared(parameters, schema)
+        if missing:
+            raise ParamError(
+                "流程尚未声明以下参数："
+                + "、".join(missing)
+                + "，请联系管理员调整后再运行",
+                code="param_not_declared",
+            )
+        parameters = coerce_with_schema(parameters, schema)
+    except ParamError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": exc.code, "message": exc.message, "field": exc.field},
+        ) from exc
+
     record = submit_run(
         db,
         flow=flow,
@@ -265,6 +325,8 @@ def run_flow(
         executor_id=executor.id,
         executor_name=executor.name,
         client_token=payload.client_token,
+        parameters=parameters,
+        tags=load_tags(flow.run_tags),
     )
     return {"run": serialize_record(record)}
 

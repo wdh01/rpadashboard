@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -18,6 +18,22 @@ class ChangePasswordRequest(BaseModel):
 class RunRequest(BaseModel):
     executor_id: int
     client_token: str = Field(min_length=8, max_length=80)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("parameters")
+    @classmethod
+    def check_parameters(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(value) > 60:
+            raise ValueError("提交的参数过多")
+        for key, item in value.items():
+            if not isinstance(key, str) or len(key) > 64:
+                raise ValueError("参数名不合法")
+            if item is None or isinstance(item, (str, int, float, bool)):
+                if isinstance(item, str) and len(item) > 4000:
+                    raise ValueError(f"参数「{key}」内容过长")
+                continue
+            raise ValueError(f"参数「{key}」的值类型不支持")
+        return value
 
 
 class CancelRequest(BaseModel):
@@ -83,14 +99,45 @@ class DocUpdate(BaseModel):
 class ExecutorCreate(BaseModel):
     department_id: int
     name: str = Field(min_length=1, max_length=100)
+    business_user_id: str = Field(default="", max_length=64)
     sort_order: int = 0
 
 
 class ExecutorUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     department_id: int | None = None
+    business_user_id: str | None = Field(default=None, max_length=64)
     is_active: bool | None = None
     sort_order: int | None = None
+
+
+class FlowParamOption(BaseModel):
+    value: str = Field(min_length=1, max_length=500)
+    label: str = Field(min_length=1, max_length=100)
+
+
+class FlowParamDef(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    label: str = Field(default="", max_length=100)
+    type: Literal["text", "textarea", "select", "number", "boolean", "date"] = "text"
+    source: Literal[
+        "input", "executor_user_id", "executor_name", "operator", "fixed"
+    ] = "input"
+    required: bool = False
+    default: Any = None
+    placeholder: str = Field(default="", max_length=200)
+    help: str = Field(default="", max_length=500)
+    options: list[FlowParamOption] = Field(default_factory=list, max_length=100)
+    max_length: int | None = Field(default=None, ge=1, le=2000)
+    min: float | None = None
+    max: float | None = None
+    hidden: bool = False
+    order: int = 0
+
+
+class FlowParamsSave(BaseModel):
+    defs: list[FlowParamDef] = Field(default_factory=list, max_length=30)
+    tags: list[str] = Field(default_factory=list, max_length=20)
 
 
 class TaskSourceColumn(BaseModel):

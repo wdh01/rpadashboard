@@ -1,4 +1,5 @@
 @echo off
+title RPA Dashboard
 setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"

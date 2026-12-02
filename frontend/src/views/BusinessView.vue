@@ -102,7 +102,7 @@
                 size="large"
                 :loading="running"
                 :disabled="!canRun"
-                @click="runFlow"
+                @click="openRunDialog"
               >
                 <el-icon style="margin-right: 6px"><VideoPlay /></el-icon>
                 运行
@@ -203,6 +203,10 @@
               <div class="status-item-label">耗时</div>
               <div class="status-item-value">{{ formatDuration(liveDuration) }}</div>
             </div>
+            <div v-if="parameterSummary" class="status-item" style="grid-column: span 2">
+              <div class="status-item-label">运行参数</div>
+              <div class="status-item-value">{{ parameterSummary }}</div>
+            </div>
           </div>
 
           <div v-else class="status-sub" style="margin-top: 16px">
@@ -256,6 +260,115 @@
         <DocViewer :doc-html="doc?.doc_html || ''" :attachments="doc?.attachments || []" />
       </el-card>
     </main>
+
+    <el-dialog v-model="runDialogVisible" title="运行流程" width="560px" destroy-on-close>
+      <div v-loading="runFormLoading">
+        <template v-if="runForm">
+          <div
+            style="
+              display: grid;
+              grid-template-columns: 70px 1fr;
+              gap: 8px 12px;
+              align-items: center;
+            "
+          >
+            <div class="status-item-label">流程</div>
+            <div class="status-item-value">{{ selectedFlow?.display_name }}</div>
+            <div class="status-item-label">执行者</div>
+            <div class="status-item-value">{{ runForm.executor.name }}</div>
+          </div>
+
+          <el-alert
+            v-if="executorParamMissing"
+            type="error"
+            show-icon
+            :closable="false"
+            style="margin: 12px 0"
+            title="该执行者还没有配置业务用户ID，暂时无法运行，请联系管理员添加。"
+          />
+
+          <el-form
+            v-if="runForm.fields.length"
+            label-width="110px"
+            style="margin-top: 12px"
+          >
+            <el-form-item
+              v-for="field in runForm.fields"
+              :key="field.name"
+              :label="field.label"
+              :required="field.required"
+            >
+              <template v-if="field.editable">
+                <el-input
+                  v-if="field.type === 'text'"
+                  v-model="runValues[field.name]"
+                  :maxlength="field.max_length || undefined"
+                  :placeholder="field.placeholder || '请输入'"
+                />
+                <el-input
+                  v-else-if="field.type === 'textarea'"
+                  v-model="runValues[field.name]"
+                  type="textarea"
+                  :rows="3"
+                  :maxlength="field.max_length || undefined"
+                  :placeholder="field.placeholder || '请输入'"
+                />
+                <el-select
+                  v-else-if="field.type === 'select'"
+                  v-model="runValues[field.name]"
+                  :placeholder="field.placeholder || '请选择'"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="option in field.options"
+                    :key="option.value"
+                    :label="option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+                <el-input-number
+                  v-else-if="field.type === 'number'"
+                  v-model="runValues[field.name]"
+                  :min="field.min ?? undefined"
+                  :max="field.max ?? undefined"
+                />
+                <el-switch
+                  v-else-if="field.type === 'boolean'"
+                  v-model="runValues[field.name]"
+                />
+                <el-date-picker
+                  v-else-if="field.type === 'date'"
+                  v-model="runValues[field.name]"
+                  type="date"
+                  value-format="YYYY-MM-DD"
+                  placeholder="选择日期"
+                  style="width: 100%"
+                />
+                <div v-if="field.help" class="form-tip">{{ field.help }}</div>
+              </template>
+              <template v-else>
+                <span class="mono">{{ fieldDisplayValue(field) }}</span>
+                <div v-if="field.help" class="form-tip">{{ field.help }}</div>
+              </template>
+            </el-form-item>
+          </el-form>
+          <div v-else class="muted" style="margin-top: 12px">
+            该流程没有需要填写的运行参数，确认后即可运行。
+          </div>
+        </template>
+      </div>
+      <template #footer>
+        <el-button @click="runDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="running"
+          :disabled="executorParamMissing || runFormLoading"
+          @click="submitRun"
+        >
+          运行
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -269,7 +382,7 @@ import {
   VideoPlay,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api, { businessErrorMessage } from '@/api'
@@ -281,6 +394,8 @@ import type {
   DocData,
   Executor,
   FlowSummary,
+  RunForm,
+  RunFormField,
 } from '@/types'
 import {
   copyText,
@@ -313,6 +428,11 @@ const running = ref(false)
 const cancelling = ref(false)
 const now = ref(Date.now())
 const announcementDismissed = ref(sessionStorage.getItem('rpa_announcement_dismissed') === '1')
+
+const runDialogVisible = ref(false)
+const runFormLoading = ref(false)
+const runForm = ref<RunForm | null>(null)
+const runValues = reactive<Record<string, any>>({})
 
 let pollTimer: number | undefined
 let clockTimer: number | undefined
@@ -369,6 +489,41 @@ const canCancel = computed(
 const announcementVisible = computed(
   () => Boolean(auth.config.announcement) && !announcementDismissed.value,
 )
+
+const executorParamMissing = computed(() => {
+  const fields = runForm.value?.fields || []
+  return fields.some(
+    (field) =>
+      field.source === 'executor_user_id' &&
+      field.required &&
+      !String(field.value ?? '').trim(),
+  )
+})
+
+const parameterSummary = computed(() => {
+  const parameters = displayRun.value?.parameters || {}
+  const entries = Object.entries(parameters)
+  if (entries.length === 0) return ''
+  return entries.map(([key, value]) => `${key}=${formatParamValue(value)}`).join('，')
+})
+
+function formatParamValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+function fieldDisplayValue(field: RunFormField): string {
+  const value = field.value
+  if (value === null || value === undefined || value === '') return '—'
+  if (field.type === 'boolean') return value ? '是' : '否'
+  if (field.type === 'select') {
+    const option = field.options.find((item) => item.value === String(value))
+    return option ? option.label : String(value)
+  }
+  return String(value)
+}
 
 const liveDuration = computed(() => {
   const run = displayRun.value
@@ -516,23 +671,56 @@ async function refreshCurrent(): Promise<void> {
   ElMessage.success('状态已刷新')
 }
 
-async function runFlow(): Promise<void> {
+function resetRunValues(fields: RunFormField[]): void {
+  for (const key of Object.keys(runValues)) delete runValues[key]
+  for (const field of fields) {
+    if (!field.editable) continue
+    if (field.type === 'boolean') {
+      runValues[field.name] = Boolean(field.value)
+    } else if (field.type === 'number') {
+      runValues[field.name] = typeof field.value === 'number' ? field.value : null
+    } else {
+      runValues[field.name] = field.value ?? ''
+    }
+  }
+}
+
+async function openRunDialog(): Promise<void> {
+  const flow = selectedFlow.value
+  if (!flow || !executorId.value) return
+  runForm.value = null
+  runDialogVisible.value = true
+  runFormLoading.value = true
+  try {
+    const { data } = await api.get<RunForm>(`/flows/${flow.id}/run-form`, {
+      params: { executor_id: executorId.value },
+    })
+    runForm.value = data
+    resetRunValues(data.fields)
+  } catch (error) {
+    runDialogVisible.value = false
+    ElMessage.error(businessErrorMessage(error))
+  } finally {
+    runFormLoading.value = false
+  }
+}
+
+async function submitRun(): Promise<void> {
   const flow = selectedFlow.value
   if (!flow || !executorId.value) return
 
-  const executor = executors.value.find((item) => item.id === executorId.value)
-  try {
-    await ElMessageBox.confirm(
-      `确定要运行「${flow.display_name}」吗？\n执行者：${executor?.name || '—'}`,
-      '确认运行',
-      {
-        type: 'warning',
-        confirmButtonText: '运行',
-        cancelButtonText: '取消',
-      },
-    )
-  } catch {
-    return
+  const parameters: Record<string, any> = {}
+  for (const field of runForm.value?.fields || []) {
+    if (!field.editable) continue
+    const value = runValues[field.name]
+    if (value === '' || value === null || value === undefined) {
+      if (field.required) {
+        ElMessage.warning(`请填写「${field.label}」`)
+        return
+      }
+      continue
+    }
+    parameters[field.name] = value
   }
 
   running.value = true
@@ -540,8 +728,10 @@ async function runFlow(): Promise<void> {
     await api.post(`/flows/${flow.id}/run`, {
       executor_id: executorId.value,
       client_token: uuid(),
+      parameters,
     })
     ElMessage.success('已提交，正在排队')
+    runDialogVisible.value = false
     await Promise.all([loadCurrent(), loadFlows()])
   } catch (error) {
     ElMessage.error(businessErrorMessage(error))

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -13,6 +14,7 @@ from ..database import get_db
 from ..deps import client_ip, require_admin
 from ..models import Flow, RunRecord, User
 from ..services.audit import write_audit
+from ..services.flow_params import load_parameters
 from ..services.runs import (
     ACTIVE_STATUSES,
     TERMINAL_STATUSES,
@@ -158,6 +160,7 @@ def export_runs(
             "部门",
             "账号",
             "执行者",
+            "运行参数",
             "状态",
             "开始时间",
             "结束时间",
@@ -175,6 +178,7 @@ def export_runs(
                 item.department.name if item.department is not None else "",
                 item.user.username if item.user is not None else "",
                 item.executor_name,
+                json.dumps(load_parameters(item.parameters_json), ensure_ascii=False),
                 item.status,
                 _local_str(item.started_at),
                 _local_str(item.ended_at),

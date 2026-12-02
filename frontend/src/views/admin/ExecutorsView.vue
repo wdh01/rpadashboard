@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>执行者管理</h2>
-        <p>执行者按部门维护，业务端只能选择本部门启用的执行者。</p>
+        <p>执行者按部门维护，业务端只能选择本部门启用的执行者；业务用户ID 用于自动化任务通知。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="loadAll">刷新</el-button>
@@ -30,6 +30,12 @@
       <el-table v-loading="loading" :data="filteredExecutors" row-key="id" stripe>
         <el-table-column prop="department_name" label="部门" width="180" />
         <el-table-column prop="name" label="姓名" min-width="160" />
+        <el-table-column label="业务用户ID" width="180">
+          <template #default="{ row }">
+            <span v-if="row.business_user_id" class="mono">{{ row.business_user_id }}</span>
+            <el-tag v-else type="warning" size="small" effect="plain">未配置</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="sort_order" label="排序" width="90" align="center" />
         <el-table-column label="状态" width="100" align="center">
           <template #default="{ row }">
@@ -92,6 +98,17 @@
         <el-form-item label="姓名" required>
           <el-input v-model="form.name" maxlength="100" placeholder="例如：张三" />
         </el-form-item>
+        <el-form-item label="业务用户ID">
+          <el-input
+            v-model="form.business_user_id"
+            maxlength="64"
+            placeholder="例如：1adg6f78（飞书/企微 user_id）"
+          />
+          <div class="form-tip">用于自动化任务结果通知；留空则该执行者不能运行需要用户ID的流程。</div>
+          <div v-if="businessUserIdTaken" class="form-tip" style="color: #e6a23c">
+            该 ID 已被其他执行者使用，请确认是否重复。
+          </div>
+        </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sort_order" :min="0" :max="9999" />
           <span class="form-tip" style="margin-left: 12px">数字越小越靠前</span>
@@ -128,11 +145,20 @@ const editingId = ref<number | null>(null)
 const form = reactive({
   department_id: null as number | null,
   name: '',
+  business_user_id: '',
   sort_order: 0,
   is_active: true,
 })
 
 const activeDepartments = computed(() => departments.value.filter((item) => item.is_active))
+
+const businessUserIdTaken = computed(() => {
+  const value = form.business_user_id.trim()
+  if (!value) return false
+  return executors.value.some(
+    (item) => item.id !== editingId.value && item.business_user_id === value,
+  )
+})
 
 const filteredExecutors = computed(() => {
   if (departmentFilter.value === null) return executors.value
@@ -159,6 +185,7 @@ function openCreate(): void {
   editingId.value = null
   form.department_id = activeDepartments.value[0]?.id ?? null
   form.name = ''
+  form.business_user_id = ''
   form.sort_order = 0
   form.is_active = true
   dialogVisible.value = true
@@ -168,6 +195,7 @@ function openEdit(row: AdminExecutor): void {
   editingId.value = row.id
   form.department_id = row.department_id
   form.name = row.name
+  form.business_user_id = row.business_user_id || ''
   form.sort_order = row.sort_order
   form.is_active = row.is_active
   dialogVisible.value = true
@@ -188,6 +216,7 @@ async function save(): Promise<void> {
       await api.patch(`/admin/executors/${editingId.value}`, {
         department_id: form.department_id,
         name: form.name.trim(),
+        business_user_id: form.business_user_id.trim(),
         sort_order: form.sort_order,
         is_active: form.is_active,
       })
@@ -195,6 +224,7 @@ async function save(): Promise<void> {
       await api.post('/admin/executors', {
         department_id: form.department_id,
         name: form.name.trim(),
+        business_user_id: form.business_user_id.trim(),
         sort_order: form.sort_order,
       })
     }

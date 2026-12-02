@@ -12,7 +12,7 @@ from ..database import get_db
 from ..deps import client_ip, require_admin
 from ..models import DocAttachment, DocImage, DocVersion, Flow, FlowPermission, User
 from ..prefect_client import PrefectError, prefect
-from ..schemas import DocUpdate, FlowCreate, FlowUpdate, VisibilityUpdate
+from ..schemas import DocUpdate, FlowCreate, FlowParamsSave, FlowUpdate, VisibilityUpdate
 from ..security import (
     ALLOWED_ATTACHMENT_EXTENSIONS,
     attachment_mime,
@@ -21,6 +21,16 @@ from ..security import (
     sanitize_html,
 )
 from ..services.audit import write_audit
+from ..services.flow_params import (
+    ParamError,
+    dump_defs,
+    dump_tags,
+    load_defs,
+    load_tags,
+    normalize_defs,
+    normalize_tags,
+    suggest_from_schema,
+)
 from ..services.runs import deployment_status
 from ..utils import to_iso, utcnow
 
@@ -39,6 +49,8 @@ def _flow_payload(flow: Flow, *, includes_doc: bool = False) -> dict:
         "sort_order": flow.sort_order,
         "is_enabled": flow.is_enabled,
         "allow_concurrent": flow.allow_concurrent,
+        "param_count": len(load_defs(flow.param_config)),
+        "run_tags": load_tags(flow.run_tags),
         "permission_count": len(flow.permissions),
         "attachment_count": len(flow.attachments),
         "created_at": to_iso(flow.created_at),
@@ -308,6 +320,72 @@ def update_flow(
     db.commit()
     db.refresh(flow)
     return {"flow": _flow_payload(flow, includes_doc=True)}
+
+
+@router.get("/flows/{flow_id}/parameters")
+def get_flow_parameters(flow_id: str, db: Session = Depends(get_db)):
+    flow = db.get(Flow, flow_id)
+    if flow is None or flow.is_deleted:
+        raise HTTPException(status_code=404, detail="流程不存在")
+
+    schema: dict = {}
+    try:
+        deployment = prefect.get_deployment(flow.deployment_id)
+        if deployment is not None:
+            schema = deployment.get("parameter_openapi_schema") or {}
+    except PrefectError:
+        schema = {}
+
+    properties = schema.get("properties") if isinstance(schema, dict) else {}
+    return {
+        "defs": load_defs(flow.param_config),
+        "tags": load_tags(flow.run_tags),
+        "deployment_schema": schema,
+        "schema_parameters": sorted(properties.keys()) if isinstance(properties, dict) else [],
+        "suggested": suggest_from_schema(schema),
+    }
+
+
+@router.put("/flows/{flow_id}/parameters")
+def save_flow_parameters(
+    flow_id: str,
+    payload: FlowParamsSave,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    flow = db.get(Flow, flow_id)
+    if flow is None or flow.is_deleted:
+        raise HTTPException(status_code=404, detail="流程不存在")
+
+    try:
+        defs = normalize_defs([item.model_dump() for item in payload.defs])
+        tags = normalize_tags(payload.tags)
+    except ParamError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": exc.code, "message": exc.message, "field": exc.field},
+        ) from exc
+
+    flow.param_config = dump_defs(defs)
+    flow.run_tags = dump_tags(tags)
+    flow.updated_at = utcnow()
+    write_audit(
+        db,
+        user=user,
+        action="admin.flow.save_parameters",
+        target_type="flow",
+        target_id=flow.id,
+        detail={
+            "display_name": flow.display_name,
+            "parameter_names": [item["name"] for item in defs],
+            "tags": tags,
+        },
+        ip=client_ip(request),
+    )
+    db.commit()
+    db.refresh(flow)
+    return {"defs": defs, "tags": tags, "updated_at": to_iso(flow.updated_at)}
 
 
 @router.delete("/flows/{flow_id}")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 from datetime import timedelta
 from typing import Any
@@ -11,6 +12,7 @@ from ..models import Flow, RunRecord, User
 from ..prefect_client import PrefectError, prefect
 from ..utils import duration_seconds, parse_iso, to_iso, truncate, utcnow
 from .audit import write_audit
+from .flow_params import load_parameters
 
 ACTIVE_STATUSES = {"SUBMITTED", "PENDING", "SCHEDULED", "RUNNING", "CANCELLING"}
 TERMINAL_STATUSES = {"COMPLETED", "FAILED", "CANCELLED", "CRASHED"}
@@ -88,6 +90,7 @@ def serialize_record(record: RunRecord) -> dict[str, Any]:
         "prefect_run_name": record.prefect_run_name,
         "executor_id": record.executor_id,
         "executor_name": record.executor_name or "",
+        "parameters": load_parameters(record.parameters_json),
         "user_id": record.user_id,
         "username": record.user.username if record.user is not None else "",
         "department_id": record.department_id,
@@ -150,6 +153,9 @@ def _serialize_active(data: dict[str, Any], record: RunRecord | None) -> dict[st
     state = data.get("state") or {}
     state_type = (data.get("state_type") or state.get("type") or "").upper() or None
     started = parse_iso(data.get("start_time"))
+    parameters = load_parameters(record.parameters_json) if record is not None else {}
+    if not parameters and isinstance(data.get("parameters"), dict):
+        parameters = data.get("parameters") or {}
     return {
         "id": record.id if record is not None else None,
         "flow_id": record.flow_id if record is not None else None,
@@ -159,6 +165,7 @@ def _serialize_active(data: dict[str, Any], record: RunRecord | None) -> dict[st
         "prefect_run_name": data.get("name") or "",
         "executor_id": record.executor_id if record is not None else None,
         "executor_name": (record.executor_name if record is not None else "") or "",
+        "parameters": parameters,
         "status": status_from_state(state_type, "SCHEDULED"),
         "state_type": state_type,
         "state_name": data.get("state_name") or state.get("name"),
@@ -254,6 +261,8 @@ def submit_run(
     executor_id: int,
     executor_name: str,
     client_token: str,
+    parameters: dict[str, Any] | None = None,
+    tags: list[str] | None = None,
 ) -> RunRecord:
     lock = _lock_for(flow.id)
     with lock:
@@ -278,13 +287,15 @@ def submit_run(
             )
 
         run_name = f"{flow.deployment_name or flow.display_name}-{utcnow():%Y%m%d-%H%M%S}"
+        run_parameters = parameters or {}
+        run_tags = list(dict.fromkeys(["rpa-portal", *(tags or [])]))
         try:
             data = prefect.create_flow_run(
                 deployment_id=flow.deployment_id,
                 name=run_name,
-                parameters={},
+                parameters=run_parameters,
                 idempotency_key=f"portal:{flow.id}:{client_token}",
-                tags=["rpa-portal"],
+                tags=run_tags,
             )
         except PrefectError as exc:
             raise HTTPException(
@@ -310,6 +321,7 @@ def submit_run(
             department_id=user.department_id,
             executor_id=executor_id,
             executor_name=executor_name,
+            parameters_json=json.dumps(run_parameters, ensure_ascii=False),
             prefect_run_name=data.get("name") or run_name,
             status="SUBMITTED",
             submitted_at=utcnow(),
@@ -328,6 +340,7 @@ def submit_run(
                 "flow": flow.display_name,
                 "executor": executor_name,
                 "prefect_flow_run_id": prefect_run_id,
+                "parameter_names": sorted(run_parameters.keys()),
             },
         )
         try:

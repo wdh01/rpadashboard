@@ -29,6 +29,7 @@ export interface RunInfo {
   prefect_run_name: string
   executor_id: number | null
   executor_name: string
+  parameters: Record<string, unknown>
   user_id?: number | null
   username?: string
   department_id?: number | null
@@ -78,6 +79,7 @@ export interface Executor {
   id: number
   name: string
   department_id: number
+  has_business_user_id: boolean
 }
 
 export interface Attachment {
@@ -123,6 +125,8 @@ export interface AdminFlow {
   sort_order: number
   is_enabled: boolean
   allow_concurrent: boolean
+  param_count: number
+  run_tags: string[]
   permission_count: number
   attachment_count: number
   created_at: string
@@ -180,9 +184,72 @@ export interface AdminExecutor {
   department_id: number
   department_name: string
   name: string
+  business_user_id: string
   is_active: boolean
   sort_order: number
   created_at: string
+}
+
+export type FlowParamType = 'text' | 'textarea' | 'select' | 'number' | 'boolean' | 'date'
+
+export type FlowParamSource =
+  | 'input'
+  | 'executor_user_id'
+  | 'executor_name'
+  | 'operator'
+  | 'fixed'
+
+export interface FlowParamOption {
+  value: string
+  label: string
+}
+
+export interface FlowParamDef {
+  name: string
+  label: string
+  type: FlowParamType
+  source: FlowParamSource
+  required: boolean
+  default: unknown
+  placeholder: string
+  help: string
+  options: FlowParamOption[]
+  max_length: number | null
+  min: number | null
+  max: number | null
+  hidden: boolean
+  order: number
+}
+
+export interface RunFormField {
+  name: string
+  label: string
+  type: FlowParamType
+  source: FlowParamSource
+  required: boolean
+  placeholder: string
+  help: string
+  options: FlowParamOption[]
+  max_length: number | null
+  min: number | null
+  max: number | null
+  value: unknown
+  editable: boolean
+}
+
+export interface RunForm {
+  flow_id: string
+  executor: { id: number; name: string }
+  fields: RunFormField[]
+  configured: boolean
+}
+
+export interface FlowParametersResponse {
+  defs: FlowParamDef[]
+  tags: string[]
+  deployment_schema: Record<string, unknown>
+  schema_parameters: string[]
+  suggested: FlowParamDef[]
 }
 
 export interface Deployment {

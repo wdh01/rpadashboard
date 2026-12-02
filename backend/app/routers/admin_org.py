@@ -56,6 +56,7 @@ def _executor_payload(item: Executor) -> dict:
         "department_id": item.department_id,
         "department_name": item.department.name if item.department is not None else "",
         "name": item.name,
+        "business_user_id": item.business_user_id or "",
         "is_active": item.is_active,
         "sort_order": item.sort_order,
         "created_at": to_iso(item.created_at),
@@ -377,6 +378,7 @@ def create_executor(
     item = Executor(
         department_id=department.id,
         name=payload.name.strip(),
+        business_user_id=payload.business_user_id.strip(),
         sort_order=payload.sort_order,
     )
     db.add(item)
@@ -407,6 +409,8 @@ def update_executor(
         raise HTTPException(status_code=404, detail="执行者不存在")
     if payload.name is not None:
         item.name = payload.name.strip()
+    if payload.business_user_id is not None:
+        item.business_user_id = payload.business_user_id.strip()
     if payload.department_id is not None:
         department = db.get(Department, payload.department_id)
         if department is None or not department.is_active:

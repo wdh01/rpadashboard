@@ -142,6 +142,14 @@
         <div class="value">{{ detail.department_name }} / {{ detail.username || '—' }}</div>
         <div class="label">执行者</div>
         <div class="value">{{ detail.executor_name || '—' }}</div>
+        <template v-if="detail.parameters && Object.keys(detail.parameters).length">
+          <div class="label">运行参数</div>
+          <div class="value">
+            <div v-for="(value, key) in detail.parameters" :key="key" class="mono">
+              {{ key }} = {{ formatParamValue(value) }}
+            </div>
+          </div>
+        </template>
         <div class="label">状态</div>
         <div class="value"><StatusTag :status="detail.status" /></div>
         <div class="label">运行名称</div>
@@ -375,6 +383,13 @@ async function copy(text: string): Promise<void> {
 function shortId(value: string | null): string {
   if (!value) return '—'
   return value.length > 13 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value
+}
+
+function formatParamValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
 }
 
 function isFailure(status: string): boolean {
