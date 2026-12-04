@@ -9,6 +9,7 @@
           <div class="brand-name">{{ auth.config.portal_name }}</div>
         </div>
         <div class="user-area">
+          <ThemeToggle />
           <span class="user-chip">
             <el-icon><OfficeBuilding /></el-icon>
             {{ auth.isAdmin ? '管理员' : auth.departmentName || '未分配部门' }}
@@ -388,6 +389,7 @@ import { useRouter } from 'vue-router'
 import api, { businessErrorMessage } from '@/api'
 import DocViewer from '@/components/DocViewer.vue'
 import StatusTag from '@/components/StatusTag.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 import type {
   CurrentState,

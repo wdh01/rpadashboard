@@ -30,6 +30,7 @@
           <span class="admin-header-title">{{ pageTitle }}</span>
         </div>
         <div class="admin-header-right">
+          <ThemeToggle />
           <el-button text @click="router.push('/')">业务端</el-button>
           <span>{{ auth.displayName }}</span>
           <el-button text @click="router.push('/change-password')">修改密码</el-button>
@@ -42,7 +43,7 @@
     </div>
 
     <el-drawer v-model="drawerVisible" direction="ltr" size="250px" :with-header="false">
-      <div style="background: #0f2b5b; margin: -20px; padding: 20px; min-height: 100vh">
+      <div class="admin-drawer-body">
         <div class="admin-brand" style="margin: 0 0 12px; padding: 0 0 16px; border-bottom: 1px solid #1e3a6e">
           <div class="brand-mark">
             <el-icon><Monitor /></el-icon>
@@ -82,6 +83,7 @@ import { ElMessageBox } from 'element-plus'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()

@@ -128,7 +128,7 @@
 
     <div class="page-head" style="margin: 8px 0 10px">
       <div>
-        <h3 style="margin: 0; font-size: 16px; color: #0f2b5b">字段显示</h3>
+        <h3 style="margin: 0; font-size: 16px; color: var(--app-heading)">字段显示</h3>
         <p class="muted" style="margin: 4px 0 0">
           至少选择一个“列表显示”和“详情显示”字段；别名会显示在业务端表头和详情中。勾选“可修改”后，业务端详情中可编辑该字段，主键字段不可修改。
         </p>

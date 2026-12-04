@@ -1,5 +1,8 @@
 <template>
   <div class="auth-page">
+    <div class="auth-theme-toggle">
+      <ThemeToggle />
+    </div>
     <div style="width: 100%; max-width: 440px">
       <el-card class="auth-card" shadow="never">
         <div class="auth-logo">
@@ -93,6 +96,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api, { errorMessage } from '@/api'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()

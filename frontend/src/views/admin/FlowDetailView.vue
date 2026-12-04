@@ -305,7 +305,7 @@
 
           <div class="page-head" style="margin-bottom: 8px">
             <div>
-              <h3 style="margin: 0; font-size: 16px; color: #0f2b5b">附件</h3>
+              <h3 style="margin: 0; font-size: 16px; color: var(--app-heading)">附件</h3>
               <p class="muted" style="margin: 4px 0 0">
                 可上传 PDF、Word、Excel、压缩包等，业务端可下载。
               </p>
@@ -350,7 +350,7 @@
 
           <div class="page-head" style="margin-bottom: 8px">
             <div>
-              <h3 style="margin: 0; font-size: 16px; color: #0f2b5b">历史版本</h3>
+              <h3 style="margin: 0; font-size: 16px; color: var(--app-heading)">历史版本</h3>
               <p class="muted" style="margin: 4px 0 0">
                 每次保存说明都会生成一个版本，最多保留最近 50 个。
               </p>
